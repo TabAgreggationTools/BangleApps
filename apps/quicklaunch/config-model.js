@@ -37,7 +37,9 @@ var QuickLaunchModel = (function() {
   }
 
   function initialize(raw) {
-    var settings = raw === null ? {} : JSON.parse(raw);
+    // The watch can read Espruino's relaxed JSON. Keep raw separately for
+    // the write guard, and use its parsed value when supplied.
+    var settings = raw === null ? {} : arguments.length > 1 ? arguments[1] : JSON.parse(raw);
     if (!isObject(settings)) throw new Error("Invalid Quick Launch settings.");
     // Only fill absent entries. Existing invalid selections need user action.
     var paths = [""];

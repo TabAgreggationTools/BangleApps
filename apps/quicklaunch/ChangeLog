@@ -16,3 +16,4 @@
 0.16: Snappier. Fewer storage interactions.
 0.17: Make use of the launch_utils module to use fastloading when we can.
 0.18: Add phone configuration for gestures and nested extensions.
+0.19: Read relaxed watch settings in the phone configuration.

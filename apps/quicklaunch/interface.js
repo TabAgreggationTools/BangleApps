@@ -55,14 +55,15 @@ function loadSettings() {
   path = "";
   render();
   message("Loading watch settings and installed apps…");
-  evaluate('(function(){var s=require("Storage").read("quicklaunch.json");' +
-    'return {raw:s===undefined?null:s,apps:' + installedAppsCode() + '};})()', function(result) {
+  evaluate('(function(){var storage=require("Storage"),s=storage.read("quicklaunch.json");' +
+    'return {raw:s===undefined?null:s,settings:s===undefined?{}:storage.readJSON("quicklaunch.json",true),' +
+    'apps:' + installedAppsCode() + '};})()', function(result) {
     busy = false;
     try {
       if (!result || !(result.raw === null || typeof result.raw == "string"))
         throw new Error("Could not read watch settings.");
       var loadedOptions = QuickLaunchModel.choices(result.apps);
-      var loadedSettings = QuickLaunchModel.initialize(result.raw);
+      var loadedSettings = QuickLaunchModel.initialize(result.raw, result.settings);
       original = result.raw;
       options = loadedOptions;
       settings = loadedSettings;

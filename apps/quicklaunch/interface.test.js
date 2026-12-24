@@ -23,7 +23,14 @@ function createInterface(raw, installed) {
   const storage = {
     read() { return watch.raw; },
     list(pattern) { return watch.installed.map((app, i) => i + ".info").filter(f => pattern.test(f)); },
-    readJSON(file) { return watch.installed[parseInt(file, 10)]; },
+    readJSON(file) {
+      if (file !== "quicklaunch.json") return watch.installed[parseInt(file, 10)];
+      // The mock accepts the relaxed object syntax produced by Espruino.
+      // Only test fixtures are evaluated here.
+      try {
+        return JSON.parse(JSON.stringify(vm.runInNewContext("(" + watch.raw + ")", {}, {timeout: 100})));
+      } catch (error) { return undefined; }
+    },
     write(name, data) {
       assert.strictEqual(name, "quicklaunch.json");
       watch.raw = data;
@@ -100,6 +107,37 @@ let saved = JSON.parse(ui.watch.raw);
 assert.strictEqual(saved.lapp.src, "quicklaunch.app.js");
 assert.strictEqual(saved.ltapp.src, "app.js");
 assert.strictEqual(saved.llapp.name, "");
+
+// Relaxed Espruino JSON loads without losing the original bytes for the guard.
+const relaxed = "{lapp:{name:'App',src:'app.js',wid:true},trace:'l',custom:42}";
+ui = createInterface(relaxed, apps);
+assert.strictEqual(ui.elements.gestures.children.length, 5);
+assert(!ui.elements.status.textContent.includes("failed"));
+ui.select(1, 3);
+ui.elements.save.onclick();
+saved = JSON.parse(ui.watch.raw);
+assert.strictEqual(saved.lapp.wid, true);
+assert.strictEqual(saved.rapp.src, "clock.js");
+assert.strictEqual(saved.custom, 42);
+assert.strictEqual(saved.trace, "l");
+assert.strictEqual(ui.watch.writes, 1);
+
+ui = createInterface(relaxed, apps);
+ui.select(1, 3);
+ui.watch.raw = relaxed + " "; // Same data, different storage bytes.
+ui.elements.save.onclick();
+assert.strictEqual(ui.watch.writes, 0);
+assert(ui.elements.status.textContent.includes("Watch settings changed"));
+
+for (const invalid of ["null", "[]", "42", "{broken"]) {
+  ui = createInterface(invalid, apps);
+  assert(ui.elements.save.disabled);
+  assert(ui.elements.missing.hidden);
+  ui.elements.save.onclick();
+  assert.strictEqual(ui.watch.writes, 0);
+}
+const html = fs.readFileSync(path.join(__dirname, "interface.html"), "utf8");
+assert(/\[hidden\]\s*\{\s*display:\s*none\s*!important/.test(html));
 
 // An unavailable assignment remains visible and prevents saving.
 ui = createInterface('{"lapp":{"name":"Removed","src":"gone.js"},"trace":"l"}', apps);
