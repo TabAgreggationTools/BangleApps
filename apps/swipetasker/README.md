@@ -10,6 +10,12 @@ Enable **Debug mode: keep app open after sending** in the App Loader interface t
 2. In an App Loader checkout containing this app, open Swipe Tasker and install it. For a local checkout, serve the App Loader using the repository's usual development workflow and select the app there.
 3. Open the app's interface in App Loader. Enter an Android broadcast action for each direction and optionally a name for your reference. Save to watch. Reload from watch to verify the stored values.
 
+## Quick Launch
+
+After installing or updating Swipe Tasker, open **Settings → Apps → Quick Launch** and select **Swipe Tasker Up**, **Down**, **Left**, or **Right** for the desired gesture. Each entry reads the corresponding saved action when launched, sends it, buzzes and returns to the clock. A blank action sends nothing and gives a short buzz before returning to the clock. Debug mode applies to swipes inside Swipe Tasker only.
+
+The four entries are installed and removed with Swipe Tasker. Updating retains the existing `swipetasker.json` configuration.
+
 ## Test with Tasker
 
 1. In Tasker, create a Profile with **Event → System → Intent Received**. Set its Action to a unique string such as `com.example.bangle.UP`. Attach a task that displays a toast or flash.

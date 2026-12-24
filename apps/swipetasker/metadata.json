@@ -1,7 +1,7 @@
 {
   "id": "swipetasker",
   "name": "Swipe Tasker",
-  "version": "0.02",
+  "version": "0.03",
   "description": "Send one of four configured Android broadcast intents by swiping.",
   "icon": "app.png",
   "type": "app",
@@ -12,7 +12,16 @@
   "interface": "interface.html",
   "storage": [
     {"name":"swipetasker.app.js", "url":"app.js"},
-    {"name":"swipetasker.img", "url":"app-icon.js", "evaluate":true}
+    {"name":"swipetasker.img", "url":"app-icon.js", "evaluate":true},
+    {"name":"staskrun", "url":"shortcut-run.js"},
+    {"name":"swipetasker-up.app.js", "url":"shortcut-up.js"},
+    {"name":"swipetasker-down.app.js", "url":"shortcut-down.js"},
+    {"name":"swipetasker-left.app.js", "url":"shortcut-left.js"},
+    {"name":"swipetasker-right.app.js", "url":"shortcut-right.js"},
+    {"name":"swipetasker-up.info", "url":"shortcut-up.info"},
+    {"name":"swipetasker-down.info", "url":"shortcut-down.info"},
+    {"name":"swipetasker-left.info", "url":"shortcut-left.info"},
+    {"name":"swipetasker-right.info", "url":"shortcut-right.info"}
   ],
   "data": [{"name":"swipetasker.json"}]
 }

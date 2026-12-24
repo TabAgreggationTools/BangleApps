@@ -109,4 +109,68 @@ elements.debug.checked = false;
 elements.config.events.submit({preventDefault() {}});
 assert.equal(stored.debug, false);
 dirs.forEach(d => assert.deepStrictEqual(stored[d[2]], {action:"test." + d[2], name:d[2]}));
-console.log("Swipe Tasker checks passed");
+// Run the installed shortcut entry and shared module with watch APIs.
+function shortcut(direction, config) {
+  const events = [], timers = [], moduleExports = {};
+  const context = {
+    exports:moduleExports,
+    require:name => {
+      if (name === "staskrun") return moduleExports;
+      assert.equal(name, "Storage");
+      return {readJSON:(file, quiet) => {
+        assert.equal(file, "swipetasker.json");
+        assert.equal(quiet, 1);
+        return config;
+      }};
+    },
+    Bluetooth:{println:s => events.push(["send", JSON.parse(s)])},
+    Bangle:{buzz:n => events.push(["buzz", n]), showClock:() => events.push(["clock"])},
+    setTimeout:(fn, delay) => timers.push([fn, delay])
+  };
+  vm.runInNewContext(source("shortcut-run.js"), context);
+  vm.runInNewContext(source("shortcut-" + direction + ".js"), context);
+  return {events, timers};
+}
+dirs.forEach(([, , key]) => {
+  const w = shortcut(key, {...config, debug:true});
+  assert.deepStrictEqual(w.events, [["send", {t:"intent", target:"broadcastreceiver", action:"com.test." + key}], ["buzz", 100]]);
+  assert.equal(w.timers.length, 1);
+  assert.equal(w.timers[0][1], 400);
+  w.timers[0][0]();
+  assert.deepStrictEqual(w.events[2], ["clock"]);
+  [undefined, {}, {[key]:{action:"  "}}, {[key]:{action:42}}].forEach(empty => {
+    const blank = shortcut(key, empty);
+    assert.deepStrictEqual(blank.events, [["buzz", 60]]);
+    blank.timers[0][0]();
+    assert.deepStrictEqual(blank.events[1], ["clock"]);
+  });
+});
+
+// Verify the actual App Loader's generated primary info lists every shortcut
+// file for removal and keeps configuration in its separate data list.
+const metadata = JSON.parse(source("metadata.json"));
+metadata.storage.forEach(file => {
+  assert(file.name.length <= 28, file.name);
+  assert(fs.existsSync(path.join(__dirname, file.url)), file.url);
+});
+assert.deepStrictEqual(metadata.data, [{name:"swipetasker.json"}]);
+dirs.forEach(([, , key]) => {
+  const info = JSON.parse(source("shortcut-" + key + ".info"));
+  const id = "swipetasker-" + key;
+  assert.equal(info.id, id);
+  assert.equal(info.type, "app");
+  assert.equal(info.src, id + ".app.js");
+  assert.equal(info.icon, "swipetasker.img");
+  assert.deepStrictEqual(info.files.split(","), [id + ".info", id + ".app.js"]);
+  [id + ".info", info.src, info.icon].forEach(name => assert(metadata.storage.some(f => f.name === name), name));
+});
+const appInfo = require("../../core/js/appinfo.js");
+global.Const = {SINGLE_APP_ONLY:false, FILES_IN_FS:false};
+appInfo.createAppJSON(metadata, metadata.storage.map(f => ({name:f.name}))).then(files => {
+  const info = JSON.parse(files.find(f => f.name === "swipetasker.info").content);
+  assert.equal(info.src, "swipetasker.app.js");
+  assert.equal(info.data, "swipetasker.json");
+  metadata.storage.forEach(f => assert(info.files.split(",").includes(f.name), f.name));
+  assert(!info.files.split(",").includes("swipetasker.json"));
+  console.log("Swipe Tasker checks passed");
+}).catch(error => { console.error(error); process.exitCode = 1; });
