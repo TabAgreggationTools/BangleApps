@@ -1,0 +1,89 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../../css/spectre.min.css">
+  <script src="../../core/lib/interface.js"></script>
+</head>
+<body class="container">
+  <h3>Swipe Tasker</h3>
+  <p>Enter the Android broadcast action for each swipe. Names are optional and stored for your reference.</p>
+  <form id="config">
+    <div id="directions"></div>
+    <button id="save" class="btn btn-primary" type="submit" disabled>Save to watch</button>
+    <button id="reload" class="btn" type="button">Reload from watch</button>
+    <p id="status" role="status"></p>
+  </form>
+  <script>
+    const keys = ["up", "down", "left", "right"];
+    const labels = {up:"Up", down:"Down", left:"Left", right:"Right"};
+    const container = document.getElementById("directions");
+    const save = document.getElementById("save");
+    const status = document.getElementById("status");
+    const reload = document.getElementById("reload");
+    const fields = {};
+    keys.forEach(key => {
+      const group = document.createElement("fieldset");
+      const title = document.createElement("legend");
+      title.textContent = labels[key];
+      group.appendChild(title);
+      fields[key] = {};
+      ["action", "name"].forEach(field => {
+        const label = document.createElement("label");
+        label.className = "form-label";
+        label.textContent = field === "action" ? "Broadcast action" : "Name (optional)";
+        const input = document.createElement("input");
+        input.className = "form-input";
+        input.type = "text";
+        input.autocomplete = "off";
+        input.id = key + "-" + field;
+        label.htmlFor = input.id;
+        fields[key][field] = input;
+        group.appendChild(label);
+        group.appendChild(input);
+      });
+      container.appendChild(group);
+    });
+    function readConfig() {
+      save.disabled = true;
+      reload.disabled = true;
+      status.textContent = "Reading from watch...";
+      Util.readStorageJSON("swipetasker.json", data => {
+        data = data || {};
+        keys.forEach(key => {
+          const entry = data[key] || {};
+          ["action", "name"].forEach(field => {
+            fields[key][field].value = typeof entry[field] === "string" ? entry[field] : "";
+          });
+        });
+        status.textContent = "Configuration loaded.";
+        save.disabled = false;
+        reload.disabled = false;
+      });
+    }
+    function collectConfig() {
+      const data = {};
+      keys.forEach(key => {
+        data[key] = {action:fields[key].action.value.trim(), name:fields[key].name.value.trim()};
+      });
+      return data;
+    }
+    document.getElementById("config").addEventListener("submit", event => {
+      event.preventDefault();
+      if (save.disabled) return;
+      save.disabled = true;
+      reload.disabled = true;
+      status.textContent = "Saving...";
+      Util.writeStorage("swipetasker.json", JSON.stringify(collectConfig()), () => {
+        status.textContent = "Configuration saved.";
+        save.disabled = false;
+        reload.disabled = false;
+      });
+    });
+    reload.addEventListener("click", readConfig);
+    function onInit() {
+      readConfig();
+    }
+  </script>
+</body>
+</html>

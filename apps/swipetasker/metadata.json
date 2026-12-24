@@ -1,0 +1,18 @@
+{
+  "id": "swipetasker",
+  "name": "Swipe Tasker",
+  "version": "0.01",
+  "description": "Send one of four configured Android broadcast intents by swiping.",
+  "icon": "app.png",
+  "type": "app",
+  "tags": "tool,android",
+  "supports": ["BANGLEJS2"],
+  "allow_emulator": true,
+  "readme": "README.md",
+  "interface": "interface.html",
+  "storage": [
+    {"name":"swipetasker.app.js", "url":"app.js"},
+    {"name":"swipetasker.img", "url":"app-icon.js", "evaluate":true}
+  ],
+  "data": [{"name":"swipetasker.json"}]
+}
