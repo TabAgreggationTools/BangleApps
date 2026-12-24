@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+  <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="../../css/spectre.min.css">
+  </head>
+  <body>
+    <main class="container">
+      <h3>Quick Launch</h3>
+      <p>Installed apps and settings are read from the watch when this page opens. Refresh from watch to update the list. Choose an action for each gesture and open an extension to configure its gestures.</p>
+      <p id="status" role="status" aria-live="polite"></p>
+      <div id="navigation"></div>
+      <div id="gestures"></div>
+      <div class="mt-2">
+        <button class="btn btn-primary" id="save" disabled>Save</button>
+        <button class="btn" id="reload">Refresh from watch</button>
+        <button class="btn" id="missing" hidden>Go to missing selection</button>
+      </div>
+    </main>
+    <script src="../../core/lib/interface.js"></script>
+    <script src="config-model.js"></script>
+    <script src="interface.js"></script>
+  </body>
+</html>

@@ -4,51 +4,61 @@
 
   const storage = require("Storage");
   let settings = storage.readJSON("quicklaunch.json", true) || {};
-  let trace = (settings[settings.trace+"app"].src=="quicklaunch.app.js") ? settings.trace : settings.trace.substring(0, settings.trace.length-1); // If the stored trace leads beyond extension screens, walk back to the last extension screen. Compatibility with "Fastload Utils" App History feature.
+  // Resolve the last extension screen, including when opened from app history.
+  const screenPath = (settings, trace) => {
+    let path = "";
+    if (typeof trace != "string") return path;
+    for (let i=0; i<trace.length && /[lrudt]/.test(trace[i]); i++) {
+      let app = settings[path+trace[i]+"app"];
+      if (!app || app.src != "quicklaunch.app.js") break;
+      path += trace[i];
+    }
+    return path;
+  };
+  let trace = screenPath(settings, settings.trace);
 
   const draw = () => {
     // Draw app hints
     g.reset().clearRect(R).setFont("Vector", 11)
-      .setFontAlign(0,1,3).drawString(settings[trace+"lapp"].name, R.x2, R.y+R.h/2)
-      .setFontAlign(0,1,1).drawString(settings[trace+"rapp"].name, R.x, R.y+R.h/2)
-      .setFontAlign(0,1,0).drawString(settings[trace+"uapp"].name, R.x+R.w/2, R.y2)
-      .setFontAlign(0,-1,0).drawString(settings[trace+"dapp"].name, R.x+R.w/2, R.y)
-      .setFontAlign(0,0,0).drawString(settings[trace+"tapp"].name, R.x+R.w/2, R.y+R.h/2);
+      .setFontAlign(0,1,3).drawString((settings[trace+"lapp"]||{}).name||"", R.x2, R.y+R.h/2)
+      .setFontAlign(0,1,1).drawString((settings[trace+"rapp"]||{}).name||"", R.x, R.y+R.h/2)
+      .setFontAlign(0,1,0).drawString((settings[trace+"uapp"]||{}).name||"", R.x+R.w/2, R.y2)
+      .setFontAlign(0,-1,0).drawString((settings[trace+"dapp"]||{}).name||"", R.x+R.w/2, R.y)
+      .setFontAlign(0,0,0).drawString((settings[trace+"tapp"]||{}).name||"", R.x+R.w/2, R.y+R.h/2);
   };
   draw(); // draw asap to increase perceived snappiness.
 
-  let leaveTrace = function(trace) {
-    if (settings[trace+"app"].name != "") {
-      settings.trace = trace;
-    } else { trace = trace.substring(0, trace.length-1); }
-    return trace;
-  };
-
-  let launchApp = function(trace) {
-    if (settings[trace+"app"] && settings[trace+"app"].src) {
-      if (settings[trace+"app"].name == "Extension") draw();
-        else if (settings[trace+"app"].name == "Show Launcher") Bangle.showLauncher();
-          else if (!storage.read(settings[trace+"app"].src)) {
-            E.showMessage(settings[trace+"app"].src+"\n"+/*LANG*/"was not found"+".", "Quick Launch");
-            settings[trace+"app"] = {"name":"(none)"}; // reset entry.
-          } else require("launch_utils").loadApp(settings[trace+"app"]);
+  let launchApp = function(direction) {
+    // Read again before changing trace. A phone save may have arrived while
+    // this extension was open.
+    settings = storage.readJSON("quicklaunch.json", true) || {};
+    if (screenPath(settings, trace) != trace) {
+      Bangle.showClock();
+      return;
     }
+    let next = trace + direction, app = settings[next+"app"];
+    if (!app || !app.src) return;
+    settings.trace = next;
+    storage.writeJSON("quicklaunch.json", settings);
+    if (app.src == "quicklaunch.app.js") {
+      trace = next;
+      draw();
+    } else if (app.name == "Show Launcher") Bangle.showLauncher();
+    else if (!storage.read(app.src)) {
+      E.showMessage(app.src+"\n"+/*LANG*/"was not found"+".", "Quick Launch");
+    } else require("launch_utils").loadApp(app);
   };
 
   let touchHandler = (_,e) => {
     if (e.type == 2) return;
     let R = Bangle.appRect;
     if (e.x < R.x || e.x > R.x2 || e.y < R.y || e.y > R.y2 ) return;
-    trace = leaveTrace(trace+"t"); // t=tap.
-    launchApp(trace);
+    launchApp("t");
   };
 
   let swipeHandler = (lr,ud) => {
-    if (lr == -1) trace = leaveTrace(trace+"l"); // l=left, 
-    if (lr == 1) trace = leaveTrace(trace+"r"); // r=right,
-    if (ud == -1) trace = leaveTrace(trace+"u"); // u=up,
-    if (ud == 1) trace = leaveTrace(trace+"d"); // d=down.
-    launchApp(trace);
+    let direction = ud == -1 ? "u" : ud == 1 ? "d" : lr == -1 ? "l" : lr == 1 ? "r" : "";
+    if (direction) launchApp(direction);
   };
 
   let onLongTouchDoPause = (e)=>{
@@ -57,7 +67,6 @@
   };
 
   let saveAndClear = ()=> {
-    storage.writeJSON("quicklaunch.json", settings);
     E.removeListener("kill", saveAndClear);
     if (timeoutToClock) clearTimeout(timeoutToClock); // Compatibility with Fastload Utils.
   }
