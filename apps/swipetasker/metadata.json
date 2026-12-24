@@ -1,7 +1,7 @@
 {
   "id": "swipetasker",
   "name": "Swipe Tasker",
-  "version": "0.01",
+  "version": "0.02",
   "description": "Send one of four configured Android broadcast intents by swiping.",
   "icon": "app.png",
   "type": "app",

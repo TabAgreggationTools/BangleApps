@@ -1,4 +1,4 @@
-// Swipe Tasker: one broadcast per launch.
+// Swipe Tasker: broadcast the configured action for a swipe.
 const config = require("Storage").readJSON("swipetasker.json", 1) || {};
 let finished = false;
 let lastSwipe = 0;
@@ -46,10 +46,11 @@ function onSwipe(lr, ud) {
     g.setColor(g.theme.fg).setFont("6x8", 1).setFontAlign(0, 0).drawString("No action", w/2, h/2);
     return;
   }
-  finished = true;
+  if (config.debug !== true) finished = true;
   Bluetooth.println(JSON.stringify({t:"intent", target:"broadcastreceiver", action:action.trim()}));
   Bangle.buzz(100);
-  setTimeout(() => Bangle.showClock(), 400);
+  if (finished) setTimeout(() => Bangle.showClock(), 400);
+  else draw();
 }
 
 draw();

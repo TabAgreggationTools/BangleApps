@@ -10,6 +10,10 @@
   <p>Enter the Android broadcast action for each swipe. Names are optional and stored for your reference.</p>
   <form id="config">
     <div id="directions"></div>
+    <label class="form-checkbox">
+      <input id="debug" type="checkbox">
+      <i class="form-icon"></i> Debug mode: keep app open after sending
+    </label>
     <button id="save" class="btn btn-primary" type="submit" disabled>Save to watch</button>
     <button id="reload" class="btn" type="button">Reload from watch</button>
     <p id="status" role="status"></p>
@@ -21,6 +25,7 @@
     const save = document.getElementById("save");
     const status = document.getElementById("status");
     const reload = document.getElementById("reload");
+    const debug = document.getElementById("debug");
     const fields = {};
     keys.forEach(key => {
       const group = document.createElement("fieldset");
@@ -50,6 +55,7 @@
       status.textContent = "Reading from watch...";
       Util.readStorageJSON("swipetasker.json", data => {
         data = data || {};
+        debug.checked = data.debug === true;
         keys.forEach(key => {
           const entry = data[key] || {};
           ["action", "name"].forEach(field => {
@@ -62,7 +68,7 @@
       });
     }
     function collectConfig() {
-      const data = {};
+      const data = {debug:debug.checked};
       keys.forEach(key => {
         data[key] = {action:fields[key].action.value.trim(), name:fields[key].name.value.trim()};
       });

@@ -45,6 +45,17 @@ dirs.forEach(([lr, ud, key]) => {
   w.timers[0]();
   assert.equal(w.clocks(), 1);
 });
+const debugWatch = watch({...config, debug:true});
+debugWatch.swipe(0,-1);
+debugWatch.swipe(1,0);
+debugWatch.advance();
+debugWatch.swipe(1,0);
+assert.deepStrictEqual(debugWatch.messages.map(m => m.action), ["com.test.up", "com.test.right"]);
+assert.deepStrictEqual(debugWatch.buzzes, [100,100]);
+assert.equal(debugWatch.timers.length, 0);
+assert.equal(debugWatch.clocks(), 0);
+debugWatch.back();
+assert.equal(debugWatch.clocks(), 1);
 [undefined, {}, {up:{action:"  "}}, {up:{action:42}}].forEach(config => {
   const w = watch(config);
   w.swipe(0,-1);
@@ -66,7 +77,7 @@ class Element {
   appendChild(child) { this.children.push(child); }
   addEventListener(name, fn) { this.events[name] = fn; }
 }
-const elements = Object.fromEntries(["directions","save","status","reload","config"].map(k => [k, new Element()]));
+const elements = Object.fromEntries(["directions","save","status","reload","config","debug"].map(k => [k, new Element()]));
 let stored = {up:{action:"old", name:"Up name"}};
 const document = {getElementById:k => elements[k], createElement:() => new Element()};
 const Util = {
@@ -81,13 +92,21 @@ vm.runInContext("onInit()", ctx);
 const fields = vm.runInContext("fields", ctx);
 assert.equal(fields.up.action.value, "old");
 assert.equal(fields.up.name.value, "Up name");
+assert.equal(elements.debug.checked, false);
 dirs.forEach(d => {
   fields[d[2]].action.value = " test." + d[2] + " ";
   fields[d[2]].name.value = " " + d[2] + " ";
 });
+elements.debug.checked = true;
 elements.config.events.submit({preventDefault() {}});
+assert.equal(stored.debug, true);
 dirs.forEach(d => assert.deepStrictEqual(stored[d[2]], {action:"test." + d[2], name:d[2]}));
 fields.up.action.value = "";
 elements.reload.events.click();
 assert.equal(fields.up.action.value, "test.up");
+assert.equal(elements.debug.checked, true);
+elements.debug.checked = false;
+elements.config.events.submit({preventDefault() {}});
+assert.equal(stored.debug, false);
+dirs.forEach(d => assert.deepStrictEqual(stored[d[2]], {action:"test." + d[2], name:d[2]}));
 console.log("Swipe Tasker checks passed");
