@@ -13,6 +13,8 @@ class Element {
   set textContent(value) { this._textContent = value; this.children = []; }
   get textContent() { return this._textContent; }
   appendChild(child) { this.children.push(child); }
+  focus() { this.focused = true; }
+  scrollIntoView() { this.scrolled = true; }
 }
 
 function createInterface(raw, installed) {
@@ -51,7 +53,16 @@ function createInterface(raw, installed) {
   });
   const context = vm.createContext({
     document: {
-      getElementById(id) { return elements[id]; },
+      getElementById(id) {
+        function find(element) {
+          if (element.id === id) return element;
+          for (const child of element.children) {
+            const result = find(child);
+            if (result) return result;
+          }
+        }
+        return elements[id] || find(elements.gestures);
+      },
       createElement(tag) { return new Element(tag); }
     },
     Puck: {
@@ -70,13 +81,14 @@ function createInterface(raw, installed) {
   for (const file of ["config-model.js", "interface.js"])
     vm.runInContext(fs.readFileSync(path.join(__dirname, file), "utf8"), context, {filename: file});
   context.onInit();
-  function select(index, option) {
-    const group = elements.gestures.children[index];
-    const control = group.children.find(e => e.tagName === "select");
-    control.value = String(option);
-    control.onchange();
+  function control(direction) { return context.document.getElementById("gesture-" + direction); }
+  function select(index, option, prefix = "") {
+    const controlElement = control(prefix + ["l", "r", "u", "d", "t"][index]);
+    assert(controlElement, "Missing gesture control");
+    controlElement.value = String(option);
+    controlElement.onchange();
   }
-  return {watch, elements, context, select};
+  return {watch, elements, context, select, control};
 }
 
 const apps = [{name: "Clock", src: "clock.js", type: "clock"},
@@ -98,8 +110,8 @@ assert(choices.children.some(e => e.textContent === "Launcher"));
 assert(!choices.children.some(e => e.textContent === "Widget"));
 ui = createInterface(undefined, apps);
 ui.select(0, 2); // Extension
-ui.elements.gestures.children[0].children.find(e => e.tagName === "button").onclick();
-ui.select(4, 4); // App
+assert(ui.control("lt"));
+ui.select(4, 4, "l"); // App
 assert(!ui.elements.save.disabled);
 ui.elements.save.onclick();
 assert.strictEqual(ui.watch.writes, 1);
@@ -107,6 +119,45 @@ let saved = JSON.parse(ui.watch.raw);
 assert.strictEqual(saved.lapp.src, "quicklaunch.app.js");
 assert.strictEqual(saved.ltapp.src, "app.js");
 assert.strictEqual(saved.llapp.name, "");
+
+// Saved extensions render inline at every depth and missing fields receive focus.
+const ext = {name: "Extension", src: "quicklaunch.app.js"};
+ui = createInterface(JSON.stringify({
+  lapp: ext, llapp: ext, lltapp: {name: "Removed", src: "gone.js"},
+  rapp: ext, rtapp: ext, rtuapp: {name: "App", src: "app.js"}, trace: "llt"
+}), apps);
+assert(ui.control("llx") === undefined);
+for (const prefix of ["", "l", "ll", "r", "rt"])
+  for (const direction of "lrudt") assert(ui.control(prefix + direction));
+const leftGroup = ui.elements.gestures.children[0];
+const leftFields = leftGroup.children.find(e => e.tagName === "fieldset");
+assert(leftFields);
+assert.strictEqual(leftFields.children[0].textContent, "Left extension");
+const leftLeftGroup = leftFields.children[1];
+assert.strictEqual(leftLeftGroup.children[0].textContent, "Left / Left");
+assert.strictEqual(leftLeftGroup.children[0].htmlFor, "gesture-ll");
+assert.strictEqual(leftLeftGroup.children[1].id, "gesture-ll");
+assert(leftLeftGroup.children.some(e => e.tagName === "fieldset"));
+assert(!ui.control("ul"));
+assert(ui.elements.save.disabled);
+ui.elements.missing.onclick();
+assert(ui.control("llt").focused && ui.control("llt").scrolled);
+ui.select(4, 3, "ll"); // Replace the missing assignment with a clock.
+ui.select(0, 4); // Replace the left extension and remove its descendants.
+assert(!ui.control("ll"));
+assert(!ui.control("llt"));
+assert(ui.control("rtu"));
+ui.select(0, 2, "rt"); // Create another extension inline.
+for (const direction of "lrudt") assert(ui.control("rtl" + direction));
+ui.select(4, 4, "rtl");
+assert(!ui.elements.save.disabled);
+ui.elements.save.onclick();
+saved = JSON.parse(ui.watch.raw);
+assert.strictEqual(saved.lapp.src, "app.js");
+assert.strictEqual(saved.llapp, undefined);
+assert.strictEqual(saved.lltapp, undefined);
+assert.strictEqual(saved.rtltapp.src, "app.js");
+assert.strictEqual(saved.trace, "l");
 
 // Relaxed Espruino JSON loads without losing the original bytes for the guard.
 const relaxed = "{lapp:{name:'App',src:'app.js',wid:true},trace:'l',custom:42}";

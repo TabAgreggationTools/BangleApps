@@ -1,4 +1,4 @@
-var settings, options, original, path = "", dirty = false, busy = false;
+var settings, options, original, dirty = false, busy = false;
 var names = {l:"Left", r:"Right", u:"Up", d:"Down", t:"Tap"};
 var statusElement = document.getElementById("status");
 var saveButton = document.getElementById("save");
@@ -52,7 +52,6 @@ function loadSettings() {
   settings = undefined;
   options = undefined;
   dirty = false;
-  path = "";
   render();
   message("Loading watch settings and installed apps…");
   evaluate('(function(){var storage=require("Storage"),s=storage.read("quicklaunch.json");' +
@@ -87,9 +86,7 @@ function optionName(option) {
 }
 
 function render() {
-  var navigation = document.getElementById("navigation");
   var container = document.getElementById("gestures");
-  navigation.textContent = "";
   container.textContent = "";
   reloadButton.disabled = busy;
   saveButton.disabled = true;
@@ -99,77 +96,76 @@ function render() {
   saveButton.disabled = busy || missing.length > 0 || !dirty;
   missingButton.hidden = !missing.length;
   missingButton.disabled = busy;
-  var heading = document.createElement("h5");
-  heading.textContent = pathName(path);
-  navigation.appendChild(heading);
-  if (path) {
-    var back = document.createElement("button");
-    back.className = "btn btn-sm";
-    back.textContent = "Back";
-    back.disabled = busy;
-    back.onclick = function() {
-      path = path.slice(0, -1);
-      render();
-    };
-    navigation.appendChild(back);
-  }
-  QuickLaunchModel.gestures.forEach(function(g) {
-    var key = path + g + "app", value = settings[key];
-    var selected = QuickLaunchModel.match(value, options);
-    var group = document.createElement("div");
-    group.className = "form-group";
-    var label = document.createElement("label");
-    label.className = "form-label";
-    label.textContent = names[g];
-    label.htmlFor = "gesture-" + g;
-    group.appendChild(label);
-    var select = document.createElement("select");
-    select.id = label.htmlFor;
-    select.className = "form-select";
-    select.disabled = busy;
-    if (selected < 0) {
-      var unavailable = document.createElement("option");
-      unavailable.textContent = "Unavailable: " + (value && (value.name || value.src) || "invalid selection");
-      unavailable.value = "-1";
-      unavailable.disabled = true;
-      select.appendChild(unavailable);
-    }
-    options.forEach(function(option, i) {
-      var item = document.createElement("option");
-      item.value = String(i);
-      item.textContent = optionName(option);
-      if (option.src && options.some(function(other, j) {
-        return j !== i && optionName(other) === optionName(option);
-      })) item.textContent += " (" + option.src + ")";
-      select.appendChild(item);
+
+  // Build each extension directly below its selector. A work list avoids
+  // limiting the depth of saved extension paths.
+  var screens = [{parent:container, prefix:""}];
+  function appendScreen(screen) {
+    QuickLaunchModel.gestures.forEach(function(g) {
+      var prefix = screen.prefix, key = prefix + g + "app", value = settings[key];
+      var selected = QuickLaunchModel.match(value, options);
+      var group = document.createElement("div");
+      group.className = "form-group";
+      var label = document.createElement("label");
+      label.className = "form-label";
+      label.textContent = pathName(prefix + g);
+      label.htmlFor = "gesture-" + prefix + g;
+      group.appendChild(label);
+      var select = document.createElement("select");
+      select.id = label.htmlFor;
+      select.className = "form-select";
+      select.disabled = busy;
+      if (selected < 0) {
+        var unavailable = document.createElement("option");
+        unavailable.textContent = "Unavailable: " + (value && (value.name || value.src) || "invalid selection");
+        unavailable.value = "-1";
+        unavailable.disabled = true;
+        select.appendChild(unavailable);
+      }
+      options.forEach(function(option, i) {
+        var item = document.createElement("option");
+        item.value = String(i);
+        item.textContent = optionName(option);
+        if (option.src && options.some(function(other, j) {
+          return j !== i && optionName(other) === optionName(option);
+        })) item.textContent += " (" + option.src + ")";
+        select.appendChild(item);
+      });
+      select.value = String(selected);
+      select.onchange = function() {
+        var option = options[Number(select.value)];
+        if (!option || busy) return;
+        QuickLaunchModel.select(settings, key, option);
+        dirty = true;
+        message("Changes are not saved yet.");
+        render();
+        var control = document.getElementById("gesture-" + prefix + g);
+        if (control) control.focus();
+      };
+      group.appendChild(select);
+      screen.parent.appendChild(group);
+      if (QuickLaunchModel.isExtension(value)) {
+        var nested = document.createElement("fieldset");
+        nested.className = "nested-gestures";
+        var legend = document.createElement("legend");
+        legend.textContent = pathName(prefix + g) + " extension";
+        nested.appendChild(legend);
+        group.appendChild(nested);
+        screens.push({parent:nested, prefix:prefix + g});
+      }
     });
-    select.value = String(selected);
-    select.onchange = function() {
-      var option = options[Number(select.value)];
-      if (!option || busy) return;
-      QuickLaunchModel.select(settings, key, option);
-      dirty = true;
-      message("Changes are not saved yet.");
-      render();
-    };
-    group.appendChild(select);
-    if (QuickLaunchModel.isExtension(value)) {
-      var open = document.createElement("button");
-      open.className = "btn btn-sm mt-1";
-      open.textContent = "Configure extension";
-      open.disabled = busy;
-      open.onclick = function() { path += g; render(); };
-      group.appendChild(open);
-    }
-    container.appendChild(group);
-  });
+  }
+  while (screens.length) appendScreen(screens.pop());
 }
 
 missingButton.onclick = function() {
   var missing = QuickLaunchModel.missing(settings, options);
   if (missing.length) {
-    path = missing[0].slice(0, -4);
-    render();
+    var control = document.getElementById("gesture-" + missing[0].slice(0, -3));
+    if (control) {
+      control.focus();
+      control.scrollIntoView();
+    }
     message("Replace the unavailable selection before saving.");
   }
 };

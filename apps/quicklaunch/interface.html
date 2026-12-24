@@ -3,14 +3,16 @@
   <head>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="../../css/spectre.min.css">
-    <style>[hidden] { display: none !important; }</style>
+    <style>
+      [hidden] { display: none !important; }
+      .nested-gestures { margin: .5rem 0 .5rem 1rem; padding: .5rem; border: 1px solid #ccc; }
+    </style>
   </head>
   <body>
     <main class="container">
       <h3>Quick Launch</h3>
-      <p>Installed apps and settings are read from the watch when this page opens. Refresh from watch to update the list. Choose an action for each gesture and open an extension to configure its gestures.</p>
+      <p>Installed apps and settings are read from the watch when this page opens. Refresh from watch to update the list. Extension gestures appear directly beneath their selection.</p>
       <p id="status" role="status" aria-live="polite"></p>
-      <div id="navigation"></div>
       <div id="gestures"></div>
       <div class="mt-2">
         <button class="btn btn-primary" id="save" disabled>Save</button>
